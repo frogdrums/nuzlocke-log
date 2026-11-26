@@ -15804,6 +15804,8 @@
       // Teams open; "Hide team" folds one away (run.collapsedTeams), as SoulGold.
       collapsibleTeams: true,
       features: ["trainers", "calc", "pokedex", "saveImport"],
+      // Damage calc: shared engine (loadCalcEngine) + this game's data/adapter.
+      calc: { steps: [["./calc/rp-data.js", "RP_BACKUP_DATA"], ["./calc/rp-adapter.js", "RPCalc"]], global: "RPCalc", defaults: ["Turtwig", "Starly"] },
       // Natures are shown directly in-game for Renegade Platinum, so no
       // Natures subtab is needed here (Emerald's UI never shows nature,
       // hence its reference chart). No EV Spots subtab either — nothing
@@ -16082,7 +16084,9 @@
     trainerFights: YL_TRAINER_FIGHTS,
     starters: ["Chespin", "Fennekin", "Froakie"],
     hideTeams: true,
-    features: ["trainers", "pokedex"],
+    features: ["trainers", "pokedex", "calc"],
+    // Gen 6 engine + Legacy's stats/moves + its ability changes (calc/yl-adapter.js).
+    calc: { steps: [["./yl-dex.js", "YL_DEX"], ["./yl-moves.js", "YL_MOVES"], ["./calc/yl-adapter.js", "YLCalc"]], global: "YLCalc", defaults: ["Chespin", "Fletchling"] },
     lazyData: { src: "./yl-dex.js", global: "YL_DEX" },
     dexMoves: { src: "./yl-moves.js", global: "YL_MOVES" },
     bossesNote: "Teams are read from the game files by the hack's website. Calem's and Shauna's teams follow the starter picked above. IVs shown are the trainer's fixed IVs; trainers have no EVs.",
@@ -17241,7 +17245,8 @@
   // Simulate on any teammate gives the same result and the calculator's
   // team-chip row lets the player flip through the rest from there.
   function monToSimPayload(m){
-    return { name: m.name, level: m.level, ability: m.ability, item: m.item, moves: m.moves, stats: m.stats || null };
+    return { name: m.name, level: m.level, ability: m.ability, item: m.item, moves: m.moves, stats: m.stats || null,
+             nature: m.nature || null, ivs: m.ivs || null, evs: m.evs || null };
   }
   function monSimButtonHTML(m, team){
     if(!gameHas("calc")) return "";
@@ -17250,8 +17255,9 @@
     // BEFORE applyMonToSide() ever gets a chance to strip it — so keying
     // off the raw name here suppressed the button entirely and made the
     // 2026-09-05 prefix fix unreachable for the 12 mons it was written for.
-    if(typeof window.RPCalc === "undefined" || !window.RPCalc.getSpecies(dexSpeciesName(m.name))) return "";
-    var roster = (team || [m]).filter(function(t){ return window.RPCalc.getSpecies(dexSpeciesName(t.name)); });
+    var api = calcApi();
+    if(!api || !api.getSpecies(dexSpeciesName(m.name))) return "";
+    var roster = (team || [m]).filter(function(t){ return api.getSpecies(dexSpeciesName(t.name)); });
     var index = roster.indexOf(m);
     if(index === -1) index = 0;
     var payload = JSON.stringify({
@@ -18307,7 +18313,7 @@
   }
 
   function populateAbilitySelect(selectEl, speciesName, keepValue){
-    var sp = window.RPCalc.getSpecies(speciesName);
+    var sp = calcApi().getSpecies(speciesName);
     var abilities = sp ? sp.abilities : ["No Ability"];
     // RENEGADE_BOSSES marks a hack-changed (non-vanilla) ability with a
     // trailing " (!)" flag, e.g. "Iron Fist (!)" — that flag is a display
@@ -18412,6 +18418,7 @@
     "./calc/mechanics/romhacks/profiles/little-emerald.js",
     "./calc/mechanics/romhacks/profiles/platinum-kaizo.js",
     "./calc/mechanics/romhacks/profiles/platinum-redux.js",
+    "./calc/mechanics/romhacks/profiles/xy-legacy.js",
     "./calc/mechanics/romhacks/index.js",
     "./calc/mechanics/gen789.js",
     "./calc/mechanics/vanilla/gen789.js",
@@ -18421,9 +18428,7 @@
     "./calc/mechanics/gen12.js",
     "./calc/calc.js",
     "./calc/desc.js",
-    "./calc/result.js",
-    "./calc/rp-data.js",
-    "./calc/rp-adapter.js"
+    "./calc/result.js"
   ];
 
   // Set to true once the 30 scripts have been injected ONCE. The engine
@@ -18448,7 +18453,26 @@
   // is a fresh document, so the Retry buttons reload the page.
   var calcBundleFailed = false;
 
+  // The engine is shared; each game's data + adapter load after it, once
+  // (GAMES[id].calc.steps: [src, global] pairs, in order). The adapter sets
+  // the global the UI reads through calcApi(): RPCalc, YLCalc.
+  var calcGamePromises = {};
+  function calcApi(){
+    var c = currentGame().calc;
+    return c ? window[c.global] : undefined;
+  }
   function loadCalcBundle(){
+    var cfg = currentGame().calc, id = state.selectedGame;
+    if(!cfg) return Promise.reject(new Error("No calculator for " + id));
+    if(calcGamePromises[id]) return calcGamePromises[id];
+    calcGamePromises[id] = loadCalcEngine().then(function(){
+      return cfg.steps.reduce(function(p, st){
+        return p.then(function(){ return loadLazyScript(st[0], st[1]); });
+      }, Promise.resolve());
+    });
+    return calcGamePromises[id];
+  }
+  function loadCalcEngine(){
     if(calcBundleFailed){
       return Promise.reject(new Error("Calc bundle load already failed on this page"));
     }
@@ -18512,9 +18536,9 @@
       // already-resolved promise back and re-entered again — an infinite
       // microtask loop that locks up (and on iOS gets the tab killed).
       function settle(){
-        if(typeof window.RPCalc === "undefined"){
+        if(!window.calc || typeof window.calc.calculate !== "function" || typeof window.calc.Pokemon !== "function"){
           calcBundleFailed = true;
-          reject(new Error("Calc bundle loaded but window.RPCalc is missing"));
+          reject(new Error("Calc engine loaded but calc.calculate is missing"));
           return;
         }
         resolve();
@@ -18535,8 +18559,8 @@
   // loadCalcBundle()'s own shared promise, so calling this more than
   // once (init + every game-switch into Renegade) is harmless.
   function scheduleBackgroundCalcLoad(){
-    if(state.selectedGame !== "renegade") return;
-    if(typeof window.RPCalc !== "undefined") return;   // already loaded
+    if(!gameHas("calc")) return;
+    if(calcApi()) return;   // already loaded
     var run = function(){
       loadCalcBundle().then(function(){
         // Only Bosses/Trainers render Simulate buttons (monBlockHTML);
@@ -18560,18 +18584,41 @@
     else setTimeout(run, 300);
   }
 
+  // The game's default matchup (GAMES[id].calc.defaults). Also run when the
+  // form still holds another game's species after a game switch.
+  var calcFormGame = null;
+  function calcSetDefaults(){
+    var api = calcApi(), d = currentGame().calc.defaults;
+    calcFormGame = state.selectedGame;
+    [["Atk", d[0]], ["Def", d[1]]].forEach(function(p){
+      document.getElementById("calc" + p[0] + "Species").value = p[1];
+      populateAbilitySelect(document.getElementById("calc" + p[0] + "Ability"), p[1]);
+      MOVE_SLOTS.forEach(function(i){ document.getElementById("calc" + p[0] + "Move" + i).value = ""; });
+      document.getElementById("calc" + p[0] + "Item").value = "";
+      document.getElementById("calc" + p[0] + "Move1").value = api.getLearnsetMoveNames(p[1])[0] || "";
+    });
+  }
+  // Init, and reset a form left holding another game's species.
+  function calcEnsureGameForm(){
+    calcInitOnce();
+    if(calcFormGame !== state.selectedGame){
+      calcSetDefaults();
+      refreshComputedStats("Atk");
+      refreshComputedStats("Def");
+    }
+  }
   function calcInitOnce(){
     if(calcInitialized) return;
     calcInitialized = true;
 
-    attachTypeahead("calcAtkSpecies", "calcAtkSpeciesDD", function(){ return window.RPCalc.speciesNames; });
-    attachTypeahead("calcDefSpecies", "calcDefSpeciesDD", function(){ return window.RPCalc.speciesNames; });
-    attachTypeahead("calcAtkItem", "calcAtkItemDD", function(){ return window.RPCalc.itemNames; });
-    attachTypeahead("calcDefItem", "calcDefItemDD", function(){ return window.RPCalc.itemNames; });
+    attachTypeahead("calcAtkSpecies", "calcAtkSpeciesDD", function(){ return calcApi().speciesNames; });
+    attachTypeahead("calcDefSpecies", "calcDefSpeciesDD", function(){ return calcApi().speciesNames; });
+    attachTypeahead("calcAtkItem", "calcAtkItemDD", function(){ return calcApi().itemNames; });
+    attachTypeahead("calcDefItem", "calcDefItemDD", function(){ return calcApi().itemNames; });
     ["Atk","Def"].forEach(function(side){
       MOVE_SLOTS.forEach(function(i){
         attachTypeahead("calc"+side+"Move"+i, "calc"+side+"Move"+i+"DD", function(){
-          return window.RPCalc.getLearnsetMoveNames(document.getElementById("calc"+side+"Species").value);
+          return calcApi().getLearnsetMoveNames(document.getElementById("calc"+side+"Species").value);
         });
       });
     });
@@ -18597,12 +18644,7 @@
     // Default starting species so the form is immediately usable, with a
     // first move on each side so both calculation directions have
     // something to show right away.
-    document.getElementById("calcAtkSpecies").value = "Turtwig";
-    document.getElementById("calcDefSpecies").value = "Starly";
-    populateAbilitySelect(document.getElementById("calcAtkAbility"), "Turtwig");
-    populateAbilitySelect(document.getElementById("calcDefAbility"), "Starly");
-    document.getElementById("calcAtkMove1").value = window.RPCalc.getLearnsetMoveNames("Turtwig")[0] || "";
-    document.getElementById("calcDefMove1").value = window.RPCalc.getLearnsetMoveNames("Starly")[0] || "";
+    calcSetDefaults();
 
     document.getElementById("calcAtkSpecies").addEventListener("change", function(){
       populateAbilitySelect(document.getElementById("calcAtkAbility"), this.value);
@@ -18677,14 +18719,14 @@
       return;
     }
 
-    if(typeof window.RPCalc !== "undefined"){
+    if(calcApi()){
       // Already loaded (either a prior visit to this tab, or the
       // background idle-load kicked off at startup already finished) —
       // show the real calculator immediately, no loading flash.
       loading.style.display = "none";
       loadError.style.display = "none";
       body.style.display = "";
-      calcInitOnce();
+      calcEnsureGameForm();
       // The bar derives from the Route Log, so it is simply correct after a
       // reload, a game switch, or a roster edit — nothing to rehydrate.
       renderCalcPartyBar();
@@ -19546,15 +19588,15 @@
 
   function refreshComputedStats(side){
     var el = document.getElementById("calc"+side+"Computed");
-    if(!el || typeof window.RPCalc === "undefined") return;
+    if(!el || !calcApi()) return;
     var form = readMonForm(side);
-    if(!form.species || !window.RPCalc.getSpecies(form.species)){
+    if(!form.species || !calcApi().getSpecies(form.species)){
       el.innerHTML = "";
       calcComputed[side] = null;
       renderSpeedFlags();
       return;
     }
-    var res = window.RPCalc.computeStats(form);
+    var res = calcApi().computeStats(form);
     if(!res.ok){
       el.innerHTML = "";
       calcComputed[side] = null;
@@ -19644,7 +19686,7 @@
       inner = '<div class="calc-result-empty">No moves entered for this side.</div>';
     } else {
       inner = moves.map(function(mv){
-        return calcResultRowHTML(mv, window.RPCalc.calculate(atkForm, defForm, mv, field));
+        return calcResultRowHTML(mv, calcApi().calculate(atkForm, defForm, mv, field));
       }).join("");
     }
     return '<details class="calc-result-group"'+(openDefault?' open':'')+'><summary>'+escapeHTML(label)+'</summary><div class="calc-result-list">'+inner+'</div></details>';
@@ -19655,11 +19697,11 @@
     var attacker = readMonForm("Atk");
     var defender = readMonForm("Def");
 
-    if(!window.RPCalc.getSpecies(attacker.species)){
+    if(!calcApi().getSpecies(attacker.species)){
       resultEl.innerHTML = '<div class="calc-result-group"><div class="calc-result-error">Unknown attacker species "'+escapeHTML(attacker.species)+'" — pick one from the list.</div></div>';
       return;
     }
-    if(!window.RPCalc.getSpecies(defender.species)){
+    if(!calcApi().getSpecies(defender.species)){
       resultEl.innerHTML = '<div class="calc-result-group"><div class="calc-result-error">Unknown defender species "'+escapeHTML(defender.species)+'" — pick one from the list.</div></div>';
       return;
     }
@@ -19712,7 +19754,8 @@
   // so this cannot change behavior for anything that works today.
   function dexSpeciesName(name){
     if(!name) return name;
-    if(window.RPCalc && window.RPCalc.getSpecies(name)) return name;
+    var api = gameHas("calc") && calcApi();
+    if(api && api.getSpecies(name)) return name;
     return String(name).replace(/^[^']+'s\s+/, "");
   }
 
@@ -19739,6 +19782,18 @@
       var el = document.getElementById("calc"+side+"Move"+i);
       if(el) el.value = moveList[i-1] || "";
     });
+    // Games whose trainer data has no exact stats (X & Y Legacy) carry the
+    // spread instead: nature, IVs (the trainer's fixed IV) and EVs (none).
+    if(!mon.stats && (mon.nature || mon.ivs)){
+      var nat = String(mon.nature || "").split(" ")[0];
+      var natSel = document.getElementById("calc"+side+"Nature");
+      if(nat && Array.prototype.some.call(natSel.options, function(o){ return o.value === nat; })) natSel.value = nat;
+      STAT_KEYS.forEach(function(key, i){
+        var iv = document.getElementById("calc"+side+"Iv"+key), ev = document.getElementById("calc"+side+"Ev"+key);
+        if(iv && mon.ivs) iv.value = mon.ivs[i];
+        if(ev) ev.value = mon.evs ? mon.evs[i] : 0;
+      });
+    }
     calcStatsOverride[side] = mon.stats || null;
     refreshComputedStats(side);
   }
@@ -19757,7 +19812,7 @@
   // that trainer's/boss's whole roster, `index` the tapped mon's position
   // in it. Loads the whole team onto `side` and shows the chip row.
   function loadTeamIntoCalculator(team, index, side){
-    calcInitOnce();
+    calcEnsureGameForm();
     calcTeamState[side] = { team: team, index: index };
     renderTeamChips(side);
     applyMonToSide(team[index], side);
@@ -19832,7 +19887,7 @@
     // Unlike the ally row, a single-mon enemy "team" is still worth showing —
     // it labels who the Opponent side currently holds, which is otherwise only
     // visible by reading the species field.
-    var t = (state.selectedGame === "renegade") ? calcTeamState.Def : null;
+    var t = gameHas("calc") ? calcTeamState.Def : null;
     var team = (t && t.team) || [];
     foe.innerHTML = team.map(function(m, i){
       // index -1 means "the Opponent fields were edited by hand since" — the
@@ -19853,9 +19908,9 @@
   // remaining fields are left at their defaults rather than invented.
   function applyRunMonToSide(m, side){
     if(!m) return false;
-    calcInitOnce();
+    calcEnsureGameForm();
     var dexName = saveSpeciesToDex(m.species);
-    if(window.RPCalc && !window.RPCalc.getSpecies(dexName)) return false;
+    if(calcApi() && !calcApi().getSpecies(dexName)) return false;
 
     document.getElementById("calc" + side + "Species").value = dexName;
     // Level and nature are set UNCONDITIONALLY. Skipping them when the mon

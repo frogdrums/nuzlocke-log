@@ -7,13 +7,15 @@ var little_emerald_1 = require("./profiles/little-emerald");
 var platinum_kaizo_1 = require("./profiles/platinum-kaizo");
 var platinum_redux_1 = require("./profiles/platinum-redux");
 var unbound_1 = require("./profiles/unbound");
+var xy_legacy_1 = require("./profiles/xy-legacy");
 
 var profiles = [
     cascade_white_1.cascadeWhiteProfile,
     little_emerald_1.littleEmeraldProfile,
     platinum_kaizo_1.platinumKaizoProfile,
     platinum_redux_1.platinumReduxProfile,
-    unbound_1.unboundProfile
+    unbound_1.unboundProfile,
+    xy_legacy_1.xyLegacyProfile
 ];
 
 function isValidProfile(profile) {

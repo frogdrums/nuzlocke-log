@@ -1,4 +1,4 @@
-var CACHE_NAME = "nuzlocke-log-v73";
+var CACHE_NAME = "nuzlocke-log-v74";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -30,6 +30,7 @@ var PRECACHE = [
   "./calc/mechanics/romhacks/profiles/little-emerald.js",
   "./calc/mechanics/romhacks/profiles/platinum-kaizo.js",
   "./calc/mechanics/romhacks/profiles/platinum-redux.js",
+  "./calc/mechanics/romhacks/profiles/xy-legacy.js",
   "./calc/mechanics/romhacks/index.js",
   "./calc/mechanics/gen789.js",
   "./calc/mechanics/vanilla/gen789.js",
@@ -42,6 +43,7 @@ var PRECACHE = [
   "./calc/result.js",
   "./calc/rp-data.js",
   "./calc/rp-adapter.js",
+  "./calc/yl-adapter.js",
   // Gen 4 save-file parser + its lookup tables (ours, not vendored; see
   // CLAUDE.md's Phase 3 section). Loaded on demand by loadSaveParser(),
   // separately from the engine bundle above — but precached alongside it so
