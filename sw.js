@@ -1,4 +1,4 @@
-var CACHE_NAME = "nuzlocke-log-v72";
+var CACHE_NAME = "nuzlocke-log-v73";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -61,7 +61,9 @@ var PRECACHE = [
   // Wilting Y Pokédex (tools/build_wy_dex.py): species list, then learnsets/
   // moves loaded on the first card expand. Both via loadLazyScript().
   "./wy-dex.js",
-  "./wy-moves.js"
+  "./wy-moves.js",
+  "./yl-dex.js",
+  "./yl-moves.js"
 ];
 
 self.addEventListener("install", function(event){
@@ -97,7 +99,7 @@ self.addEventListener("activate", function(event){
 function isCalcAsset(url){
   // sg-dex.js is generated data that only changes alongside a CACHE_NAME
   // bump, same as the calc/ files, so it shares their cache-first branch.
-  return url.pathname.indexOf("/calc/") !== -1 || /\/(sg-dex|sg-icons|ohg-data|wy-dex|wy-moves)\.(js|png)$/.test(url.pathname);
+  return url.pathname.indexOf("/calc/") !== -1 || /\/(sg-dex|sg-icons|ohg-data|wy-dex|wy-moves|yl-dex|yl-moves)\.(js|png)$/.test(url.pathname);
 }
 
 self.addEventListener("fetch", function(event){
