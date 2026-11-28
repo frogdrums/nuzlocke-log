@@ -1,4 +1,4 @@
-var CACHE_NAME = "nuzlocke-log-v74";
+var CACHE_NAME = "nuzlocke-log-v75";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -65,7 +65,9 @@ var PRECACHE = [
   "./wy-dex.js",
   "./wy-moves.js",
   "./yl-dex.js",
-  "./yl-moves.js"
+  "./yl-moves.js",
+  "./bb2-dex.js",
+  "./bb2-moves.js"
 ];
 
 self.addEventListener("install", function(event){
@@ -101,7 +103,7 @@ self.addEventListener("activate", function(event){
 function isCalcAsset(url){
   // sg-dex.js is generated data that only changes alongside a CACHE_NAME
   // bump, same as the calc/ files, so it shares their cache-first branch.
-  return url.pathname.indexOf("/calc/") !== -1 || /\/(sg-dex|sg-icons|ohg-data|wy-dex|wy-moves|yl-dex|yl-moves)\.(js|png)$/.test(url.pathname);
+  return url.pathname.indexOf("/calc/") !== -1 || /\/(sg-dex|sg-icons|ohg-data|wy-dex|wy-moves|yl-dex|yl-moves|bb2-dex|bb2-moves)\.(js|png)$/.test(url.pathname);
 }
 
 self.addEventListener("fetch", function(event){
