@@ -1,4 +1,4 @@
-var CACHE_NAME = "nuzlocke-log-v75";
+var CACHE_NAME = "nuzlocke-log-v76";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -44,6 +44,7 @@ var PRECACHE = [
   "./calc/rp-data.js",
   "./calc/rp-adapter.js",
   "./calc/yl-adapter.js",
+  "./calc/bb2-adapter.js",
   // Gen 4 save-file parser + its lookup tables (ours, not vendored; see
   // CLAUDE.md's Phase 3 section). Loaded on demand by loadSaveParser(),
   // separately from the engine bundle above — but precached alongside it so
