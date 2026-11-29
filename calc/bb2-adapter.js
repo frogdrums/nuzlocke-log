@@ -22,16 +22,15 @@
     console.error('bb2-adapter.js: calc engine not loaded before this script.');
     return;
   }
-  if (typeof window.BB2_DEX === 'undefined' || typeof window.BB2_MOVES === 'undefined') {
-    console.error('bb2-adapter.js: bb2-dex.js / bb2-moves.js not loaded before this script.');
-    return;
-  }
-
-  var DEX = window.BB2_DEX, MOVES = window.BB2_MOVES;
+  // Factory: build(dex, moves, title) -> the calc API for one game's data.
+  // BB2 and BB2 (Radical Red) share this file; calc/bb2-calc.js and
+  // calc/bb2rr-calc.js instantiate it with their own globals (the loader
+  // caches by src, so instantiation can't live in this file).
+  window.BB2CalcFactory = function (DEX, MOVES, TITLE) {
   var toID = calc.toID;
 
   function applyGameGlobals() {
-    window.TITLE = 'Boundless Black 2';
+    window.TITLE = TITLE;
     window.gameGen = 8;
     window.settings = window.settings || {};
     window.settings.damageGen = 8;
@@ -223,7 +222,7 @@
     }
   }
 
-  window.BB2Calc = {
+  return {
     gen: BB2Gen,
     speciesNames: speciesNames,
     moveNames: moveNames,
@@ -234,5 +233,6 @@
     getLearnsetMoveNames: getLearnsetMoveNames,
     calculate: runCalculation,
     computeStats: computeStats
+  };
   };
 })();

@@ -1,4 +1,4 @@
-var CACHE_NAME = "nuzlocke-log-v76";
+var CACHE_NAME = "nuzlocke-log-v77";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -45,6 +45,8 @@ var PRECACHE = [
   "./calc/rp-adapter.js",
   "./calc/yl-adapter.js",
   "./calc/bb2-adapter.js",
+  "./calc/bb2-calc.js",
+  "./calc/bb2rr-calc.js",
   // Gen 4 save-file parser + its lookup tables (ours, not vendored; see
   // CLAUDE.md's Phase 3 section). Loaded on demand by loadSaveParser(),
   // separately from the engine bundle above — but precached alongside it so
@@ -68,7 +70,10 @@ var PRECACHE = [
   "./yl-dex.js",
   "./yl-moves.js",
   "./bb2-dex.js",
-  "./bb2-moves.js"
+  "./bb2-moves.js",
+  "./bb2rr-dex.js",
+  "./bb2rr-moves.js",
+  "./bb2rr-teams.js"
 ];
 
 self.addEventListener("install", function(event){
@@ -104,7 +109,7 @@ self.addEventListener("activate", function(event){
 function isCalcAsset(url){
   // sg-dex.js is generated data that only changes alongside a CACHE_NAME
   // bump, same as the calc/ files, so it shares their cache-first branch.
-  return url.pathname.indexOf("/calc/") !== -1 || /\/(sg-dex|sg-icons|ohg-data|wy-dex|wy-moves|yl-dex|yl-moves|bb2-dex|bb2-moves)\.(js|png)$/.test(url.pathname);
+  return url.pathname.indexOf("/calc/") !== -1 || /\/(sg-dex|sg-icons|ohg-data|wy-dex|wy-moves|yl-dex|yl-moves|bb2-dex|bb2-moves|bb2rr-dex|bb2rr-moves|bb2rr-teams)\.(js|png)$/.test(url.pathname);
 }
 
 self.addEventListener("fetch", function(event){

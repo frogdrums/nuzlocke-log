@@ -152,7 +152,7 @@
     --frame-ring: #2b4744;
   }
   /* Boundless Black 2 — near-black slate with a cool cyan LCD (B2's blue-black). */
-  body[data-game="boundlessb2"]{
+  body[data-game="boundlessb2"], body[data-game="boundlessb2rr"]{
     --bg: #111317;
     --panel: #1b1e24;
     --panel-raised: #262a32;
@@ -16310,7 +16310,8 @@
     challengeLevels: true,
     features: ["trainers", "pokedex", "calc"],
     // Gen 8 engine mechanics + BB2's stats/moves (calc/bb2-adapter.js).
-    calc: { steps: [["./bb2-dex.js", "BB2_DEX"], ["./bb2-moves.js", "BB2_MOVES"], ["./calc/bb2-adapter.js", "BB2Calc"]], global: "BB2Calc", defaults: ["Snivy", "Patrat"] },
+    calc: { steps: [["./bb2-dex.js", "BB2_DEX"], ["./bb2-moves.js", "BB2_MOVES"], ["./calc/bb2-adapter.js", "BB2CalcFactory"], ["./calc/bb2-calc.js", "BB2Calc"]], global: "BB2Calc", defaults: ["Snivy", "Patrat"] },
+    dexGlobal: "BB2_DEX",   // the Pokédex/evolution data object (dexData(), dexHasEvos())
     pokedexNote: "From the hack's documentation: every species' stats, types, abilities, level-up moves, TMs and egg moves. Mega and Gigantamax forms are listed under Forms.",
     bossesNote: "Teams are the hack's own documentation; Simulate uses the shown level, nature and ability (the first, where the docs give two). Hugh's teams (and Shauna's) follow the starter picked above; some battles have several possible teams, each listed as its own card. Johto and post-game battles are under Other Battles and Evil Teams.",
     guideSections: [
@@ -16347,13 +16348,74 @@
     otherBattlesLabel: "Other Battles",
     evilTeamLabel: "Evil Teams"
   };
+  // Boundless Black 2 (Radical Red): the same game and guide data, with the
+  // species data from the Radical Red port (docs/rr-port.md): bb2rr-dex.js,
+  // bb2rr-moves.js, and bb2rr-teams.js, the per-boss ability/moves overlay.
+  // Its own independent run. Bosses are BB2_BOSSES cloned with the overlay
+  // (see bb2rrBosses()), never BB2's abilities/moves.
+  GAMES.boundlessb2rr = Object.assign({}, GAMES.boundlessb2, {
+    id: "boundlessb2rr",
+    label: "Pokémon Boundless Black 2 (Radical Red)",
+    shortLabel: "Boundless B2 RR",
+    lazyData: { src: "./bb2rr-dex.js", global: "BB2RR_DEX" },
+    dexMoves: { src: "./bb2rr-moves.js", global: "BB2RR_MOVES" },
+    dexGlobal: "BB2RR_DEX",
+    bossOverlay: { src: "./bb2rr-teams.js", global: "BB2RR_TEAMS" },
+    calc: { steps: [["./bb2rr-dex.js", "BB2RR_DEX"], ["./bb2rr-moves.js", "BB2RR_MOVES"], ["./calc/bb2-adapter.js", "BB2CalcFactory"], ["./calc/bb2rr-calc.js", "BB2RRCalc"]], global: "BB2RRCalc", defaults: ["Snivy", "Patrat"] },
+    pokedexNote: "Radical Red port: every species' stats, types, abilities, level-up moves and TMs are Radical Red's; egg moves and evolutions are the base hack's. Mega and Gigantamax forms are listed under Forms.",
+    bossesNote: "Teams are the base hack's (species, levels, items); abilities and moves are Radical Red's. Simulate uses the shown level, nature and ability (the first, where two are given). Hugh's teams (and Shauna's) follow the starter picked above."
+  });
+  // Bosses for a game with a `bossOverlay`: a deep clone of BB2_BOSSES whose
+  // mon abilities/moves are blanked until the overlay file has loaded, then
+  // replaced from it (key scheme in docs/rr-port.md step 6). Built once; the
+  // getter hands out the same object every time.
+  var bb2rrBossCache = null;
+  function bb2rrBosses(){
+    if(!bb2rrBossCache){
+      bb2rrBossCache = JSON.parse(JSON.stringify(BB2_BOSSES));
+      bossTeamLists(bb2rrBossCache, function(list){
+        list.forEach(function(m){ m.ability = ""; m.moves = ""; });
+      });
+    }
+    var ov = GAMES.boundlessb2rr.bossOverlay;
+    if(window[ov.global] && !bb2rrBossCache.overlaid) applyBossOverlay(bb2rrBossCache, window[ov.global]);
+    return bb2rrBossCache;
+  }
+  // Calls fn(monList, key) for every team list of every boss, key being the
+  // overlay key's variant part and sect/idx the position (see rr-port.md).
+  function bossTeamLists(bosses, fn){
+    Object.keys(bosses).forEach(function(sect){
+      var arr = sect === "champion" ? [bosses.champion] : bosses[sect];
+      if(!Array.isArray(arr)) return;
+      arr.forEach(function(b, i){
+        if(b.mons) fn(b.mons, "b/" + sect + "/" + i + "/mons");
+        if(b.hard) fn(b.hard, "b/" + sect + "/" + i + "/hard");
+        Object.keys(b.starterMons || {}).forEach(function(st){
+          fn(b.starterMons[st], "b/" + sect + "/" + i + "/starter:" + st);
+        });
+      });
+    });
+  }
+  function applyBossOverlay(bosses, overlay){
+    bossTeamLists(bosses, function(list, key){
+      var ov = overlay[key];
+      if(!ov) return;
+      list.forEach(function(m, j){
+        if(ov[j]){ m.ability = ov[j][0]; m.moves = ov[j][1]; }
+      });
+    });
+    bosses.overlaid = true;
+    // challengeTeam() may have cached copies of the blanked mons; drop them.
+    if(challengeTeamCache) challengeTeamCache = new WeakMap();
+  }
+  Object.defineProperty(GAMES.boundlessb2rr, "bosses", { enumerable: true, get: bb2rrBosses });
   // Vanilla Gen 1-4 evolution targets for the encounter editor on games whose
   // Pokédex data carries no evolutions (see evolutionTargets()).
   // BEGIN GENERATED: tools/build_generic_evos.js
   var GENERIC_EVOS = {"evos":{"Bulbasaur":["Ivysaur"],"Ivysaur":["Venusaur"],"Charmander":["Charmeleon"],"Charmeleon":["Charizard"],"Squirtle":["Wartortle"],"Wartortle":["Blastoise"],"Caterpie":["Metapod"],"Metapod":["Butterfree"],"Weedle":["Kakuna"],"Kakuna":["Beedrill"],"Pidgey":["Pidgeotto"],"Pidgeotto":["Pidgeot"],"Rattata":["Raticate"],"Spearow":["Fearow"],"Ekans":["Arbok"],"Pikachu":["Raichu"],"Sandshrew":["Sandslash"],"Nidoran-F":["Nidorina"],"Nidorina":["Nidoqueen"],"Nidoran-M":["Nidorino"],"Nidorino":["Nidoking"],"Clefairy":["Clefable"],"Vulpix":["Ninetales"],"Jigglypuff":["Wigglytuff"],"Zubat":["Golbat"],"Golbat":["Crobat"],"Oddish":["Gloom"],"Gloom":["Vileplume","Bellossom"],"Paras":["Parasect"],"Venonat":["Venomoth"],"Diglett":["Dugtrio"],"Meowth":["Persian"],"Psyduck":["Golduck"],"Mankey":["Primeape"],"Growlithe":["Arcanine"],"Poliwag":["Poliwhirl"],"Poliwhirl":["Poliwrath","Politoed"],"Abra":["Kadabra"],"Kadabra":["Alakazam"],"Machop":["Machoke"],"Machoke":["Machamp"],"Bellsprout":["Weepinbell"],"Weepinbell":["Victreebel"],"Tentacool":["Tentacruel"],"Geodude":["Graveler"],"Graveler":["Golem"],"Ponyta":["Rapidash"],"Slowpoke":["Slowbro","Slowking"],"Magnemite":["Magneton"],"Magneton":["Magnezone"],"Doduo":["Dodrio"],"Seel":["Dewgong"],"Grimer":["Muk"],"Shellder":["Cloyster"],"Gastly":["Haunter"],"Haunter":["Gengar"],"Onix":["Steelix"],"Drowzee":["Hypno"],"Krabby":["Kingler"],"Voltorb":["Electrode"],"Exeggcute":["Exeggutor"],"Cubone":["Marowak"],"Lickitung":["Lickilicky"],"Koffing":["Weezing"],"Rhyhorn":["Rhydon"],"Rhydon":["Rhyperior"],"Chansey":["Blissey"],"Tangela":["Tangrowth"],"Horsea":["Seadra"],"Seadra":["Kingdra"],"Goldeen":["Seaking"],"Staryu":["Starmie"],"Scyther":["Scizor"],"Electabuzz":["Electivire"],"Magmar":["Magmortar"],"Magikarp":["Gyarados"],"Eevee":["Vaporeon","Jolteon","Flareon","Espeon","Umbreon","Leafeon","Glaceon"],"Porygon":["Porygon2"],"Omanyte":["Omastar"],"Kabuto":["Kabutops"],"Dratini":["Dragonair"],"Dragonair":["Dragonite"],"Chikorita":["Bayleef"],"Bayleef":["Meganium"],"Cyndaquil":["Quilava"],"Quilava":["Typhlosion"],"Totodile":["Croconaw"],"Croconaw":["Feraligatr"],"Sentret":["Furret"],"Hoothoot":["Noctowl"],"Ledyba":["Ledian"],"Spinarak":["Ariados"],"Chinchou":["Lanturn"],"Pichu":["Pikachu"],"Cleffa":["Clefairy"],"Igglybuff":["Jigglypuff"],"Togepi":["Togetic"],"Togetic":["Togekiss"],"Natu":["Xatu"],"Mareep":["Flaaffy"],"Flaaffy":["Ampharos"],"Marill":["Azumarill"],"Hoppip":["Skiploom"],"Skiploom":["Jumpluff"],"Aipom":["Ambipom"],"Sunkern":["Sunflora"],"Yanma":["Yanmega"],"Wooper":["Quagsire"],"Murkrow":["Honchkrow"],"Misdreavus":["Mismagius"],"Pineco":["Forretress"],"Gligar":["Gliscor"],"Snubbull":["Granbull"],"Sneasel":["Weavile"],"Teddiursa":["Ursaring"],"Slugma":["Magcargo"],"Swinub":["Piloswine"],"Piloswine":["Mamoswine"],"Remoraid":["Octillery"],"Houndour":["Houndoom"],"Phanpy":["Donphan"],"Porygon2":["Porygon-Z"],"Tyrogue":["Hitmonlee","Hitmonchan","Hitmontop"],"Smoochum":["Jynx"],"Elekid":["Electabuzz"],"Magby":["Magmar"],"Larvitar":["Pupitar"],"Pupitar":["Tyranitar"],"Treecko":["Grovyle"],"Grovyle":["Sceptile"],"Torchic":["Combusken"],"Combusken":["Blaziken"],"Mudkip":["Marshtomp"],"Marshtomp":["Swampert"],"Poochyena":["Mightyena"],"Zigzagoon":["Linoone"],"Wurmple":["Silcoon","Cascoon"],"Silcoon":["Beautifly"],"Cascoon":["Dustox"],"Lotad":["Lombre"],"Lombre":["Ludicolo"],"Seedot":["Nuzleaf"],"Nuzleaf":["Shiftry"],"Taillow":["Swellow"],"Wingull":["Pelipper"],"Ralts":["Kirlia"],"Kirlia":["Gardevoir","Gallade"],"Surskit":["Masquerain"],"Shroomish":["Breloom"],"Slakoth":["Vigoroth"],"Vigoroth":["Slaking"],"Nincada":["Ninjask","Shedinja"],"Whismur":["Loudred"],"Loudred":["Exploud"],"Makuhita":["Hariyama"],"Azurill":["Marill"],"Nosepass":["Probopass"],"Skitty":["Delcatty"],"Aron":["Lairon"],"Lairon":["Aggron"],"Meditite":["Medicham"],"Electrike":["Manectric"],"Roselia":["Roserade"],"Gulpin":["Swalot"],"Carvanha":["Sharpedo"],"Wailmer":["Wailord"],"Numel":["Camerupt"],"Spoink":["Grumpig"],"Trapinch":["Vibrava"],"Vibrava":["Flygon"],"Cacnea":["Cacturne"],"Swablu":["Altaria"],"Barboach":["Whiscash"],"Corphish":["Crawdaunt"],"Baltoy":["Claydol"],"Lileep":["Cradily"],"Anorith":["Armaldo"],"Feebas":["Milotic"],"Shuppet":["Banette"],"Duskull":["Dusclops"],"Dusclops":["Dusknoir"],"Wynaut":["Wobbuffet"],"Snorunt":["Glalie","Froslass"],"Spheal":["Sealeo"],"Sealeo":["Walrein"],"Clamperl":["Huntail","Gorebyss"],"Bagon":["Shelgon"],"Shelgon":["Salamence"],"Beldum":["Metang"],"Metang":["Metagross"],"Turtwig":["Grotle"],"Grotle":["Torterra"],"Chimchar":["Monferno"],"Monferno":["Infernape"],"Piplup":["Prinplup"],"Prinplup":["Empoleon"],"Starly":["Staravia"],"Staravia":["Staraptor"],"Bidoof":["Bibarel"],"Kricketot":["Kricketune"],"Shinx":["Luxio"],"Luxio":["Luxray"],"Budew":["Roselia"],"Cranidos":["Rampardos"],"Shieldon":["Bastiodon"],"Burmy":["Wormadam","Mothim"],"Combee":["Vespiquen"],"Buizel":["Floatzel"],"Cherubi":["Cherrim"],"Shellos":["Gastrodon"],"Drifloon":["Drifblim"],"Buneary":["Lopunny"],"Glameow":["Purugly"],"Chingling":["Chimecho"],"Stunky":["Skuntank"],"Bronzor":["Bronzong"],"Bonsly":["Sudowoodo"],"Mime Jr.":["Mr. Mime"],"Happiny":["Chansey"],"Gible":["Gabite"],"Gabite":["Garchomp"],"Munchlax":["Snorlax"],"Riolu":["Lucario"],"Hippopotas":["Hippowdon"],"Skorupi":["Drapion"],"Croagunk":["Toxicroak"],"Finneon":["Lumineon"],"Mantyke":["Mantine"],"Snover":["Abomasnow"]},"names":["Bulbasaur","Ivysaur","Venusaur","Charmander","Charmeleon","Charizard","Squirtle","Wartortle","Blastoise","Caterpie","Metapod","Butterfree","Weedle","Kakuna","Beedrill","Pidgey","Pidgeotto","Pidgeot","Rattata","Raticate","Spearow","Fearow","Ekans","Arbok","Pikachu","Raichu","Sandshrew","Sandslash","Nidoran-F","Nidorina","Nidoqueen","Nidoran-M","Nidorino","Nidoking","Clefairy","Clefable","Vulpix","Ninetales","Jigglypuff","Wigglytuff","Zubat","Golbat","Oddish","Gloom","Vileplume","Paras","Parasect","Venonat","Venomoth","Diglett","Dugtrio","Meowth","Persian","Psyduck","Golduck","Mankey","Primeape","Growlithe","Arcanine","Poliwag","Poliwhirl","Poliwrath","Abra","Kadabra","Alakazam","Machop","Machoke","Machamp","Bellsprout","Weepinbell","Victreebel","Tentacool","Tentacruel","Geodude","Graveler","Golem","Ponyta","Rapidash","Slowpoke","Slowbro","Magnemite","Magneton","Farfetch'd","Doduo","Dodrio","Seel","Dewgong","Grimer","Muk","Shellder","Cloyster","Gastly","Haunter","Gengar","Onix","Drowzee","Hypno","Krabby","Kingler","Voltorb","Electrode","Exeggcute","Exeggutor","Cubone","Marowak","Hitmonlee","Hitmonchan","Lickitung","Koffing","Weezing","Rhyhorn","Rhydon","Chansey","Tangela","Kangaskhan","Horsea","Seadra","Goldeen","Seaking","Staryu","Starmie","Mr. Mime","Scyther","Jynx","Electabuzz","Magmar","Pinsir","Tauros","Magikarp","Gyarados","Lapras","Ditto","Eevee","Vaporeon","Jolteon","Flareon","Porygon","Omanyte","Omastar","Kabuto","Kabutops","Aerodactyl","Snorlax","Articuno","Zapdos","Moltres","Dratini","Dragonair","Dragonite","Mewtwo","Mew","Chikorita","Bayleef","Meganium","Cyndaquil","Quilava","Typhlosion","Totodile","Croconaw","Feraligatr","Sentret","Furret","Hoothoot","Noctowl","Ledyba","Ledian","Spinarak","Ariados","Crobat","Chinchou","Lanturn","Pichu","Cleffa","Igglybuff","Togepi","Togetic","Natu","Xatu","Mareep","Flaaffy","Ampharos","Bellossom","Marill","Azumarill","Sudowoodo","Politoed","Hoppip","Skiploom","Jumpluff","Aipom","Sunkern","Sunflora","Yanma","Wooper","Quagsire","Espeon","Umbreon","Murkrow","Slowking","Misdreavus","UNOWN","Wobbuffet","Girafarig","Pineco","Forretress","Dunsparce","Gligar","Steelix","Snubbull","Granbull","Qwilfish","Scizor","Shuckle","Heracross","Sneasel","Teddiursa","Ursaring","Slugma","Magcargo","Swinub","Piloswine","Corsola","Remoraid","Octillery","Delibird","Mantine","Skarmory","Houndour","Houndoom","Kingdra","Phanpy","Donphan","Porygon2","Stantler","Smeargle","Tyrogue","Hitmontop","Smoochum","Elekid","Magby","Miltank","Blissey","Raikou","Entei","Suicune","Larvitar","Pupitar","Tyranitar","Lugia","Ho-Oh","Celebi","Treecko","Grovyle","Sceptile","Torchic","Combusken","Blaziken","Mudkip","Marshtomp","Swampert","Poochyena","Mightyena","Zigzagoon","Linoone","Wurmple","Silcoon","Beautifly","Cascoon","Dustox","Lotad","Lombre","Ludicolo","Seedot","Nuzleaf","Shiftry","Taillow","Swellow","Wingull","Pelipper","Ralts","Kirlia","Gardevoir","Surskit","Masquerain","Shroomish","Breloom","Slakoth","Vigoroth","Slaking","Nincada","Ninjask","Shedinja","Whismur","Loudred","Exploud","Makuhita","Hariyama","Azurill","Nosepass","Skitty","Delcatty","Sableye","Mawile","Aron","Lairon","Aggron","Meditite","Medicham","Electrike","Manectric","Plusle","Minun","Volbeat","Illumise","Roselia","Gulpin","Swalot","Carvanha","Sharpedo","Wailmer","Wailord","Numel","Camerupt","Torkoal","Spoink","Grumpig","Spinda","Trapinch","Vibrava","Flygon","Cacnea","Cacturne","Swablu","Altaria","Zangoose","Seviper","Lunatone","Solrock","Barboach","Whiscash","Corphish","Crawdaunt","Baltoy","Claydol","Lileep","Cradily","Anorith","Armaldo","Feebas","Milotic","Castform","Kecleon","Shuppet","Banette","Duskull","Dusclops","Tropius","Chimecho","Absol","Wynaut","Snorunt","Glalie","Spheal","Sealeo","Walrein","Clamperl","Huntail","Gorebyss","Relicanth","Luvdisc","Bagon","Shelgon","Salamence","Beldum","Metang","Metagross","Regirock","Regice","Registeel","Latias","Latios","Kyogre","Groudon","Rayquaza","Jirachi","Deoxys","Turtwig","Grotle","Torterra","Chimchar","Monferno","Infernape","Piplup","Prinplup","Empoleon","Starly","Staravia","Staraptor","Bidoof","Bibarel","Kricketot","Kricketune","Shinx","Luxio","Luxray","Budew","Roserade","Cranidos","Rampardos","Shieldon","Bastiodon","Burmy","Wormadam","Mothim","Combee","Vespiquen","Pachirisu","Buizel","Floatzel","Cherubi","Cherrim","Shellos","Gastrodon","Ambipom","Drifloon","Drifblim","Buneary","Lopunny","Mismagius","Honchkrow","Glameow","Purugly","Chingling","Stunky","Skuntank","Bronzor","Bronzong","Bonsly","Mime Jr.","Happiny","Chatot","Spiritomb","Gible","Gabite","Garchomp","Munchlax","Riolu","Lucario","Hippopotas","Hippowdon","Skorupi","Drapion","Croagunk","Toxicroak","Carnivine","Finneon","Lumineon","Mantyke","Snover","Abomasnow","Weavile","Magnezone","Lickilicky","Rhyperior","Tangrowth","Electivire","Magmortar","Togekiss","Yanmega","Leafeon","Glaceon","Gliscor","Mamoswine","Porygon-Z","Gallade","Probopass","Dusknoir","Froslass","Rotom","Uxie","Mesprit","Azelf","Dialga","Palkia","Heatran","Regigigas","Giratina","Cresselia","Phione","Manaphy","Darkrai","Shaymin","Arceus"],"gen3Count":386};
   // END GENERATED: tools/build_generic_evos.js
 
-  var GAME_ORDER = ["emerald", "renegade", "hgretiled", "soulgold", "originhg", "wiltingy", "medicaldebt", "ylegacy", "boundlessb2"];
+  var GAME_ORDER = ["emerald", "renegade", "hgretiled", "soulgold", "originhg", "wiltingy", "medicaldebt", "ylegacy", "boundlessb2", "boundlessb2rr"];
   var DEFAULT_GAME = "emerald";
 
   function currentGame(){
@@ -16979,12 +17041,23 @@
     if(fn) fn();
   }
 
+  // A game with a `bossOverlay` (BB2 Radical Red) shows blank boss abilities/
+  // moves until its overlay file has loaded; load it, then redraw.
+  function ensureBossOverlay(){
+    var g = currentGame(), ov = g.bossOverlay;
+    if(!ov || window[ov.global]) return;
+    loadLazyScript(ov.src, ov.global).then(function(){
+      if(currentGame() === g) renderAll();
+    }).catch(function(err){ console.warn("Boss overlay failed to load", err); });
+  }
+
   function renderAll(){
     var run = currentRun();
+    ensureBossOverlay();
     document.body.setAttribute("data-game", state.selectedGame);
     applyGameFeatures();
     var themeMeta = document.querySelector('meta[name="theme-color"]');
-    if(themeMeta) themeMeta.setAttribute("content", ({ renegade: "#141e26", hgretiled: "#211910", soulgold: "#1a1710", originhg: "#1d1113", wiltingy: "#18141d", medicaldebt: "#111a1a", ylegacy: "#10161f", boundlessb2: "#111317" })[state.selectedGame] || "#16241b");
+    if(themeMeta) themeMeta.setAttribute("content", ({ renegade: "#141e26", hgretiled: "#211910", soulgold: "#1a1710", originhg: "#1d1113", wiltingy: "#18141d", medicaldebt: "#111a1a", ylegacy: "#10161f", boundlessb2: "#111317", boundlessb2rr: "#111317" })[state.selectedGame] || "#16241b");
     document.getElementById("runName").value = run.runName || "";
     document.getElementById("gameSelect").value = state.selectedGame;
     Object.keys(run.rules).forEach(function(k){
@@ -19074,7 +19147,8 @@
     if(state.selectedGame === "originhg") return window.OHG_DATA;
     if(state.selectedGame === "wiltingy") return window.WY_DEX;
     if(state.selectedGame === "ylegacy") return window.YL_DEX;
-    if(state.selectedGame === "boundlessb2") return window.BB2_DEX;
+    var dg = currentGame().dexGlobal;
+    if(dg) return window[dg];
     return window.RP_BACKUP_DATA;
   }
   // Move rows: the game's move table. Wilting Y keeps it (and every
@@ -21238,7 +21312,7 @@
 
   // Games whose Pokédex data lists evolutions (hack changes included).
   function dexHasEvos(){
-    return state.selectedGame === "soulgold" || state.selectedGame === "originhg" || state.selectedGame === "wiltingy" || state.selectedGame === "ylegacy" || state.selectedGame === "boundlessb2";
+    return state.selectedGame === "soulgold" || state.selectedGame === "originhg" || state.selectedGame === "wiltingy" || state.selectedGame === "ylegacy" || !!currentGame().dexGlobal;
   }
   function loadGameDex(){
     var lazy = currentGame().lazyData;
