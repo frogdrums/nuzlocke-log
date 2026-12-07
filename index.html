@@ -16366,15 +16366,22 @@
   // (see bb2rrBosses()), never BB2's abilities/moves.
   GAMES.boundlessb2rr = Object.assign({}, GAMES.boundlessb2, {
     id: "boundlessb2rr",
-    label: "Pokémon Boundless Black 2 (Radical Red)",
-    shortLabel: "Boundless B2 RR",
+    label: "Pokémon Boundless Black 2 (Definitive + Radical Red)",
+    shortLabel: "Boundless B2 DE+RR",
     lazyData: { src: "./bb2rr-dex.js", global: "BB2RR_DEX" },
     dexMoves: { src: "./bb2rr-moves.js", global: "BB2RR_MOVES" },
     dexGlobal: "BB2RR_DEX",
     bossOverlay: { src: "./bb2rr-teams.js", global: "BB2RR_TEAMS" },
     calc: { steps: [["./bb2rr-dex.js", "BB2RR_DEX"], ["./bb2rr-moves.js", "BB2RR_MOVES"], ["./calc/bb2-adapter.js", "BB2CalcFactory"], ["./calc/bb2rr-calc.js", "BB2RRCalc"]], global: "BB2RRCalc", defaults: ["Snivy", "Patrat"] },
-    pokedexNote: "Radical Red port: every species' stats, types, abilities, level-up moves and TMs are Radical Red's, as are 133 moves' power, type, accuracy, PP and priority (effects unchanged); egg moves, tutor moves and evolutions are the base hack's. Mega and Gigantamax forms are listed under Forms.",
-    bossesNote: "Teams are the base hack's (species, levels, items); abilities and moves are Radical Red's. Simulate uses the shown level, nature and ability (the first, where two are given). Hugh's teams (and Shauna's) follow the starter picked above."
+    pokedexNote: "Definitive Edition + Radical Red port: every species' stats, types, abilities, level-up moves and TMs are Radical Red's, as are 132 moves' power, type, accuracy, PP and priority (effects unchanged); the Definitive Edition's 97 extra moves are included. Egg moves are the Definitive Edition's; tutor moves and evolutions the base hack's. Mega and Gigantamax forms are listed under Forms.",
+    bossesNote: "Teams are the base hack's (species, levels, items); abilities and moves are Radical Red's. Simulate uses the shown level, nature and ability (the first, where two are given). Hugh's teams (and Shauna's) follow the starter picked above.",
+    // The Definitive Edition (unofficial add-on) adds TMs and features the
+    // base docs don't list; one extra Guide tab, the rest shared with BB2.
+    guideSections: GAMES.boundlessb2.guideSections.concat([
+      { key: "definitive", label: "Definitive Edition", type: "tables",
+        cards: [{ title: "What the Definitive Edition adds", body: "An unofficial add-on to v1.0.9 (by Background_Border_33): 97 extra moves with Radical Red's learnsets, wild Pokémon visible and catchable in the overworld, a party EV/IV editor, a portable PC (Move Pokémon from the SELECT menu), nature/Ability/regional-form changes at Pokémon Centers, type-effectiveness previews in battle, a Set/Switch choice, and new battle backgrounds. This app's version also carries the Radical Red port." }],
+        data: [{ title: "New TMs (Shopping Mall Nine)", cols: [{h:"TM", f:[0]}], rows: [["TM120 Expanding Force"], ["TM121 Rising Voltage"], ["TM122 Triple Axel"], ["TM123 Psychic Noise"], ["TM124 Terrain Pulse"], ["TM125 Steel Roller"]] }] }
+    ])
   });
   // Bosses for a game with a `bossOverlay`: a deep clone of BB2_BOSSES whose
   // mon abilities/moves are blanked until the overlay file has loaded, then

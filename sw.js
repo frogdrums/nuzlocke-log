@@ -1,4 +1,4 @@
-var CACHE_NAME = "nuzlocke-log-v78";
+var CACHE_NAME = "nuzlocke-log-v79";
 var PRECACHE = [
   "./",
   "./index.html",
