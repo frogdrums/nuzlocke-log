@@ -23,8 +23,8 @@
     return;
   }
   // Factory: build(dex, moves, title) -> the calc API for one game's data.
-  // BB2 and BB2 (Radical Red) share this file; calc/bb2-calc.js and
-  // calc/bb2rr-calc.js instantiate it with their own globals (the loader
+  // BB2 and its Definitive Edition share this file; calc/bb2-calc.js and
+  // calc/bb2de-calc.js instantiate it with their own globals (the loader
   // caches by src, so instantiation can't live in this file).
   window.BB2CalcFactory = function (DEX, MOVES, TITLE) {
   var toID = calc.toID;

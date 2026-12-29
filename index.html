@@ -16360,106 +16360,34 @@
     otherBattlesLabel: "Other Battles",
     evilTeamLabel: "Evil Teams"
   };
-  // Boundless Black 2 (Radical Red): the same game and guide data, with the
-  // species data from the Radical Red port (docs/rr-port.md): bb2rr-dex.js,
-  // bb2rr-moves.js, and bb2rr-teams.js, the per-boss ability/moves overlay.
-  // Its own independent run. Bosses are BB2_BOSSES cloned with the overlay
-  // (see bb2rrBosses()), never BB2's abilities/moves.
-  // BB2's docs data is now v1.1.0, while the port ROM (and bb2rr-*.js) is still
-  // built on v1.0.9: what v1.1.0 added to the shared tables is dropped here
-  // (`bb2rrV109Section()`, bb2rrBosses()). The boss overlay is keyed by index,
-  // so an extra boss would also shift every later team. Remove both when the
-  // port is rebuilt on v1.1.0 (docs/rr-port.md §8).
-  var BB2_ADDED_V110 = {
-    otherBattles: ["Iono-Nimbasa Gym"],
-    // v1.0.9's values where v1.1.0 changed a boss mon's item/nature:
-    // [index without the added bosses, team, mon, field, value].
-    otherFields: [[26, "mons", 1, "item", "Choice Specs"], [26, "hard", 1, "item", "Choice Specs"],
-      [29, "mons", 5, "nature", undefined], [45, "mons", 0, "nature", "Bold"]],
-    keyitems: ["Shards ×999", "Egg Move Relearner"],
-    extras: ["Shiny Johto starter"]
-  };
-  function bb2rrV109Section(sec){
-    var added = BB2_ADDED_V110[sec.key];
-    if(!added && sec.key !== "tms") return sec;
-    return Object.assign({}, sec, { data: sec.data.map(function(t){
-      return Object.assign({}, t, { rows: t.rows.map(function(r){
-        if(sec.key !== "tms") return added.indexOf(r[0]) >= 0 ? null : r;
-        // v1.0.9 stops at TM119; a row can mix old and new machines.
-        var tms = r[0].split(", ").filter(function(x){ return parseInt(x.slice(2), 10) <= 119; });
-        return tms.length ? [tms.join(", ")].concat(r.slice(1)) : null;
-      }).filter(Boolean) });
-    }) });
-  }
+  // Boundless Black 2 Definitive Edition (unofficial add-on to v1.1.0): the
+  // same game, bosses, trainers and guide, with its own run, extra moves and
+  // learnsets (tools/build_bb2de_data.py). The id dates from the Radical Red
+  // port this entry replaced (2026-12-29); kept so a logged run survives.
   GAMES.boundlessb2rr = Object.assign({}, GAMES.boundlessb2, {
     id: "boundlessb2rr",
-    label: "Pokémon Boundless Black 2 (Definitive + Radical Red)",
-    shortLabel: "Boundless B2 DE+RR",
-    lazyData: { src: "./bb2rr-dex.js", global: "BB2RR_DEX" },
-    dexMoves: { src: "./bb2rr-moves.js", global: "BB2RR_MOVES" },
-    dexGlobal: "BB2RR_DEX",
-    bossOverlay: { src: "./bb2rr-teams.js", global: "BB2RR_TEAMS" },
-    calc: { steps: [["./bb2rr-dex.js", "BB2RR_DEX"], ["./bb2rr-moves.js", "BB2RR_MOVES"], ["./calc/bb2-adapter.js", "BB2CalcFactory"], ["./calc/bb2rr-calc.js", "BB2RRCalc"]], global: "BB2RRCalc", defaults: ["Snivy", "Patrat"] },
-    pokedexNote: "Definitive Edition + Radical Red port: every species' stats, types, abilities, level-up moves and TMs are Radical Red's, as are 132 moves' power, type, accuracy, PP and priority (effects unchanged); the Definitive Edition's 97 extra moves are included. Egg moves are the Definitive Edition's; tutor moves and evolutions the base hack's. Mega and Gigantamax forms are listed under Forms.",
-    bossesNote: "Teams are the base hack's (species, levels, items); abilities and moves are Radical Red's. Simulate uses the shown level, nature and ability (the first, where two are given). Hugh's teams (and Shauna's) follow the starter picked above.",
-    // The Definitive Edition (unofficial add-on) adds TMs and features the
-    // base docs don't list; one extra Guide tab, the rest shared with BB2.
-    guideSections: GAMES.boundlessb2.guideSections.map(bb2rrV109Section).concat([
+    label: "Pokémon Boundless Black 2 (Definitive Edition)",
+    shortLabel: "Boundless B2 DE",
+    lazyData: { src: "./bb2de-dex.js", global: "BB2DE_DEX" },
+    dexMoves: { src: "./bb2de-moves.js", global: "BB2DE_MOVES" },
+    dexGlobal: "BB2DE_DEX",
+    calc: { steps: [["./bb2de-dex.js", "BB2DE_DEX"], ["./bb2de-moves.js", "BB2DE_MOVES"], ["./calc/bb2-adapter.js", "BB2CalcFactory"], ["./calc/bb2de-calc.js", "BB2DECalc"]], global: "BB2DECalc", defaults: ["Snivy", "Patrat"] },
+    pokedexNote: "Definitive Edition v1.1.0.5: level-up moves are its own published lists, with its 63 extra moves. Stats, types, abilities, TMs, egg and tutor moves are the base hack's v1.1.0; the Definitive Edition may teach a few more by TM or egg, which it doesn't list. Mega and Gigantamax forms are listed under Forms.",
+    bossesNote: GAMES.boundlessb2.bossesNote + " A few trainers' Pokémon just use their latest level-up moves, so those can differ in the Definitive Edition.",
+    guideSections: GAMES.boundlessb2.guideSections.concat([
       { key: "definitive", label: "Definitive Edition", type: "tables",
-        cards: [{ title: "What the Definitive Edition adds", body: "An unofficial add-on to v1.0.9 (by Background_Border_33): 97 extra moves with Radical Red's learnsets, wild Pokémon visible and catchable in the overworld, a party EV/IV editor, a portable PC (Move Pokémon from the SELECT menu), nature/Ability/regional-form changes at Pokémon Centers, type-effectiveness previews in battle, a Set/Switch choice, and new battle backgrounds. This app's version also carries the Radical Red port. It matches the port ROM built on v1.0.9; the Definitive Edition's v1.1 releases (built on v1.1.0) aren't in here yet." }],
-        data: [{ title: "New TMs (Shopping Mall Nine)", cols: [{h:"TM", f:[0]}], rows: [["TM120 Expanding Force"], ["TM121 Rising Voltage"], ["TM122 Triple Axel"], ["TM123 Psychic Noise"], ["TM124 Terrain Pulse"], ["TM125 Steel Roller"]] }] }
+        cards: [
+          { title: "What the Definitive Edition adds", body: "An unofficial add-on to v1.1.0 (by Background_Border_33; this matches v1.1.0.5): 63 extra moves and bigger learnsets, wild Pokémon visible and catchable in the overworld, a party EV/IV editor, a portable PC (Move Pokémon from the SELECT menu), type-effectiveness previews in battle, a Set/Switch choice, and 3D battle backgrounds (Options → 3D Backdrops turns them off)." },
+          { title: "At any Pokémon Center", body: "Change a Pokémon's nature, Ability, Poké Ball or regional form (Balls are free, but must be ones you have or have obtained since updating), and pick one of 32 trainer looks from the stylist, also free." },
+          { title: "Coming from an older version", body: "The old TM120-125 are different moves now, so check your Bag: you may need to buy the six Definitive TMs again." }
+        ],
+        data: [{ title: "Shopping Mall Nine", cols: [{h:"TM", f:[0]}, {h:"Where", f:[1]}], rows: [
+          ["TM180 Triple Axel", "TM counter"],
+          ["TM195-199: Expanding Force, Rising Voltage, Psychic Noise, Terrain Pulse, Steel Roller (which number is which isn't published)", "TM counter"],
+          ["TM159, TM160, TM164-167", "Upstairs vitamin counter"]
+        ] }] }
     ])
   });
-  // Bosses for a game with a `bossOverlay`: a deep clone of BB2_BOSSES whose
-  // mon abilities/moves are blanked until the overlay file has loaded, then
-  // replaced from it (key scheme in docs/rr-port.md step 6). Built once; the
-  // getter hands out the same object every time.
-  var bb2rrBossCache = null;
-  function bb2rrBosses(){
-    if(!bb2rrBossCache){
-      bb2rrBossCache = JSON.parse(JSON.stringify(BB2_BOSSES));
-      bb2rrBossCache.otherBattles = bb2rrBossCache.otherBattles.filter(function(b){
-        return BB2_ADDED_V110.otherBattles.indexOf(b.name + "-" + b.location) < 0;
-      });
-      BB2_ADDED_V110.otherFields.forEach(function(x){
-        bb2rrBossCache.otherBattles[x[0]][x[1]][x[2]][x[3]] = x[4];
-      });
-      bossTeamLists(bb2rrBossCache, function(list){
-        list.forEach(function(m){ m.ability = ""; m.moves = ""; });
-      });
-    }
-    var ov = GAMES.boundlessb2rr.bossOverlay;
-    if(window[ov.global] && !bb2rrBossCache.overlaid) applyBossOverlay(bb2rrBossCache, window[ov.global]);
-    return bb2rrBossCache;
-  }
-  // Calls fn(monList, key) for every team list of every boss, key being the
-  // overlay key's variant part and sect/idx the position (see rr-port.md).
-  function bossTeamLists(bosses, fn){
-    Object.keys(bosses).forEach(function(sect){
-      var arr = sect === "champion" ? [bosses.champion] : bosses[sect];
-      if(!Array.isArray(arr)) return;
-      arr.forEach(function(b, i){
-        if(b.mons) fn(b.mons, "b/" + sect + "/" + i + "/mons");
-        if(b.hard) fn(b.hard, "b/" + sect + "/" + i + "/hard");
-        Object.keys(b.starterMons || {}).forEach(function(st){
-          fn(b.starterMons[st], "b/" + sect + "/" + i + "/starter:" + st);
-        });
-      });
-    });
-  }
-  function applyBossOverlay(bosses, overlay){
-    bossTeamLists(bosses, function(list, key){
-      var ov = overlay[key];
-      if(!ov) return;
-      list.forEach(function(m, j){
-        if(ov[j]){ m.ability = ov[j][0]; m.moves = ov[j][1]; }
-      });
-    });
-    bosses.overlaid = true;
-    // challengeTeam() may have cached copies of the blanked mons; drop them.
-    if(challengeTeamCache) challengeTeamCache = new WeakMap();
-  }
-  Object.defineProperty(GAMES.boundlessb2rr, "bosses", { enumerable: true, get: bb2rrBosses });
   // Vanilla Gen 1-4 evolution targets for the encounter editor on games whose
   // Pokédex data carries no evolutions (see evolutionTargets()).
   // BEGIN GENERATED: tools/build_generic_evos.js
@@ -17092,19 +17020,8 @@
     if(fn) fn();
   }
 
-  // A game with a `bossOverlay` (BB2 Radical Red) shows blank boss abilities/
-  // moves until its overlay file has loaded; load it, then redraw.
-  function ensureBossOverlay(){
-    var g = currentGame(), ov = g.bossOverlay;
-    if(!ov || window[ov.global]) return;
-    loadLazyScript(ov.src, ov.global).then(function(){
-      if(currentGame() === g) renderAll();
-    }).catch(function(err){ console.warn("Boss overlay failed to load", err); });
-  }
-
   function renderAll(){
     var run = currentRun();
-    ensureBossOverlay();
     document.body.setAttribute("data-game", state.selectedGame);
     applyGameFeatures();
     var themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -19375,6 +19292,9 @@
     return !!(mv && mv.flags && mv.flags.contact);
   }
 
+  // Level 0 in a learnset = learned on evolving.
+  function learnLevelText(lv){ return lv === 0 ? "Evo" : "Lv " + lv; }
+
   // Renders one move as a two-line row: name/level/category on line 1
   // (category gets full width to stay a real chip, not squeezed into a
   // fixed grid column), type/power/PP/accuracy/contact as a fixed-width
@@ -19492,7 +19412,7 @@
         // Sleep Powder appeared to have no level at all). The grouped
         // flag still suppresses the divider, so a level's moves stay
         // visually clustered -- only the blank label is gone.
-        return pokedexMoveRowHTML(pair[1], "Lv " + pair[0], sameLevelAsPrev);
+        return pokedexMoveRowHTML(pair[1], learnLevelText(pair[0]), sameLevelAsPrev);
       }).join("");
 
       var tms = (info && info.tms) || [];
@@ -19554,7 +19474,7 @@
             if(f.abilities) lines.push("Abilities: " + Object.keys(f.abilities).map(function(k){
               return f.abilities[k] + (k === "H" ? " (Hidden)" : "");
             }).join(" / "));
-            if(f.learnset) lines.push("Level-up: " + f.learnset.map(function(m){ return "Lv " + m[0] + " " + m[1]; }).join(", "));
+            if(f.learnset) lines.push("Level-up: " + f.learnset.map(function(m){ return learnLevelText(m[0]) + " " + m[1]; }).join(", "));
             if(f.how) lines.push("How to get: " + f.how);
             if(!lines.length) lines.push("Same data as the main entry.");
             return '<div class="dex-form"><div class="dex-form-name">' + escapeHTML(f.names.join(", ")) + '</div>' +
@@ -19671,9 +19591,9 @@
         if(list.indexOf(how) === -1) list.push(how);
       };
       var info = dexLearnInfo(sp) || {};
-      (info.learnset || []).forEach(function(pair){ add(pair[1], "Lv " + pair[0]); });
+      (info.learnset || []).forEach(function(pair){ add(pair[1], learnLevelText(pair[0])); });
       (poks[sp].forms || []).forEach(function(f){
-        (f.learnset || []).forEach(function(pair){ add(pair[1], "Lv " + pair[0] + " (" + f.names[0] + ")"); });
+        (f.learnset || []).forEach(function(pair){ add(pair[1], learnLevelText(pair[0]) + " (" + f.names[0] + ")"); });
       });
       (info.tms || []).forEach(function(mv){ add(mv, "TM"); });
       (poks[sp].tutors || []).forEach(function(mv){ add(mv, "Tutor"); });
